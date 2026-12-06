@@ -983,13 +983,15 @@ impl VectorStorage for PgVectorStorage {
                         let results = scored
                             .into_iter()
                             .map(|s| VectorSearchResult {
+                                metadata: fleet_hit_metadata(
+                                    family,
+                                    &vtype,
+                                    ws,
+                                    model,
+                                    &s.legacy_id,
+                                ),
                                 id: s.legacy_id,
                                 score: s.score,
-                                metadata: serde_json::json!({
-                                    "vector_type": vtype,
-                                    "workspace_id": ws,
-                                    "embedding_model": model,
-                                }),
                             })
                             .collect();
                         return Ok(results);
@@ -1261,6 +1263,50 @@ impl VectorStorage for PgVectorStorage {
     }
 }
 
+/// Metadata attached to a fleet (SPEC-091) entity/relationship ANN hit.
+///
+/// Query modes select hits by `metadata["type"]` and read relationship
+/// endpoints from `src_id` / `tgt_id` / `relation_type`, the same keys the
+/// legacy vector rows carry. Without them every fleet hit is dropped before it
+/// reaches the context.
+fn fleet_hit_metadata(
+    family: crate::embedding_family::EmbeddingFamily,
+    vtype: &str,
+    ws: &str,
+    model: &str,
+    legacy_id: &str,
+) -> serde_json::Value {
+    use crate::embedding_family::{
+        entity_name_from_legacy_id, parse_relationship_legacy_key, EmbeddingFamily,
+    };
+    let mut meta = serde_json::json!({
+        "vector_type": vtype,
+        "workspace_id": ws,
+        "embedding_model": model,
+    });
+    let obj = meta.as_object_mut().expect("json object");
+    match family {
+        EmbeddingFamily::Relationship => {
+            obj.insert("type".into(), "relationship".into());
+            if let Some((src, tgt, rel_type)) = parse_relationship_legacy_key(legacy_id) {
+                obj.insert("src_id".into(), src.into());
+                obj.insert("tgt_id".into(), tgt.into());
+                obj.insert("relation_type".into(), rel_type.into());
+            }
+        }
+        EmbeddingFamily::Entity => {
+            obj.insert("type".into(), "entity".into());
+            if let Some(name) = entity_name_from_legacy_id(legacy_id) {
+                obj.insert("entity_name".into(), name.into());
+            }
+        }
+        EmbeddingFamily::Report => {
+            obj.insert("type".into(), "community_report".into());
+        }
+    }
+    meta
+}
+
 #[cfg(test)]
 mod embeddings_by_ids_sql {
     use super::EMBEDDINGS_BY_IDS_SQL;
@@ -1273,5 +1319,36 @@ mod embeddings_by_ids_sql {
         assert!(!EMBEDDINGS_BY_IDS_SQL.contains("metadata->>'legacy_chunk_key'"));
         assert!(!EMBEDDINGS_BY_IDS_SQL.contains("halfvec(1536)"));
         assert!(EMBEDDINGS_BY_IDS_SQL.contains("dimensions DESC"));
+    }
+}
+
+#[cfg(test)]
+mod fleet_hit_metadata_tests {
+    use super::fleet_hit_metadata;
+    use crate::embedding_family::EmbeddingFamily;
+
+    // Query modes filter ANN hits on `metadata["type"]` (see
+    // `edgequake_query::vector_filter::filter_by_type`); fleet hits must carry it.
+    #[test]
+    fn entity_hit_carries_type_and_entity_name() {
+        let m = fleet_hit_metadata(EmbeddingFamily::Entity, "entity", "ws", "m", "entity:ALICE");
+        assert_eq!(m["type"], "entity");
+        assert_eq!(m["vector_type"], "entity");
+        assert_eq!(m["entity_name"], "ALICE");
+    }
+
+    #[test]
+    fn relationship_hit_carries_type_and_endpoints() {
+        let m = fleet_hit_metadata(
+            EmbeddingFamily::Relationship,
+            "relation",
+            "ws",
+            "m",
+            "ALICE->BOB:KNOWS",
+        );
+        assert_eq!(m["type"], "relationship");
+        assert_eq!(m["src_id"], "ALICE");
+        assert_eq!(m["tgt_id"], "BOB");
+        assert_eq!(m["relation_type"], "KNOWS");
     }
 }
