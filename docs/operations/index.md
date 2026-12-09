@@ -44,6 +44,7 @@ How to read it: pick the branch that matches your situation. Each leaf is a page
 | Run the full stack in one command | [Docker Quickstart](docker-quickstart.md) |
 | Pick an image option (API only, prebuilt, source) | [Docker deployment options](docker-deployment-options.md) |
 | Deploy to bare metal, Compose, Kubernetes or GCP | [Deployment](deployment.md) |
+| Deploy on Floo with managed PostgreSQL | [Deploy on Floo](floo-deployment.md) |
 | Look up an environment variable | [Configuration](configuration.md) and the [env reference](env-reference.md) |
 | Choose and connect an LLM provider | [Providers](../providers/index.md) |
 | Turn on login | [Enable login](auth-quickstart.md) |
