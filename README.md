@@ -145,7 +145,7 @@ So the pitch is not "more accurate than LightRAG". It is **the same retrieval qu
 | Click through the app | [Visual tour](tutorial/README.md) — every screen, in plain English, with pictures from the public demo |
 | Get running | [Getting started](docs/getting-started/index.md) · [First RAG app](docs/tutorials/first-rag-app.md) |
 | Choose / configure a model | [Providers](docs/providers/index.md) · [Env reference](docs/operations/env-reference.md) |
-| Deploy | [Deployment](docs/operations/deployment.md) · [Docker options](docs/operations/docker-deployment-options.md) · [Configuration](docs/operations/configuration.md) |
+| Deploy | [Deployment](docs/operations/deployment.md) · [Docker options](docs/operations/docker-deployment-options.md) · [Deploy on Floo](docs/operations/floo-deployment.md) · [Configuration](docs/operations/configuration.md) |
 | Upgrade | [Upgrading](docs/operations/upgrading.md) · [What's new](docs/whats-new.md) · [CHANGELOG](CHANGELOG.md) |
 | Operate | [Monitoring](docs/operations/monitoring.md) · [Runtime auth](docs/operations/runtime-auth-hardening.md) · [Originals](docs/operations/originals.md) · [Troubleshooting](docs/troubleshooting/) |
 | Understand | [Architecture](docs/architecture/overview.md) · [Deep dives](docs/deep-dives/lightrag-algorithm.md) · [FAQ](docs/faq.md) |
