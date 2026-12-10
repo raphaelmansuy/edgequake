@@ -29,11 +29,9 @@ pub fn normalize_math_spans(input: &str) -> String {
             continue;
         }
         if let Some((end, body)) = match_escaped_delim(&chars, i, '[', ']') {
-            if contains_latex_command(&body) {
-                push_display(&mut out, &body, "");
-                i = end;
-                continue;
-            }
+            push_display(&mut out, &body, "");
+            i = end;
+            continue;
         }
         if let Some((end, body)) = match_escaped_delim(&chars, i, '(', ')') {
             if !body.is_empty() {
@@ -275,5 +273,17 @@ mod tests {
     fn fenced_code_is_not_rewritten() {
         let raw = "```\n\\[\n\\alpha\n\\]\n```\n";
         assert_eq!(normalize_math_spans(raw), raw);
+    }
+
+    #[test]
+    fn command_free_escaped_display_spans_become_dollars() {
+        assert_eq!(normalize_math_spans(r"\[x+y\]"), "$$\nx+y\n$$\n");
+        assert_eq!(normalize_math_spans("\\[\n x+y \n\\]"), "$$\nx+y\n$$\n");
+    }
+
+    #[test]
+    fn command_free_bare_brackets_remain_prose() {
+        let text = "[\nx+y\n]\n\n[1] and [text](https://example.test)";
+        assert_eq!(normalize_math_spans(text), text);
     }
 }
