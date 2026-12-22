@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use edgequake_audit::{AuditEventType, AuditResult};
 use edgequake_core::MetricsTriggerType;
+use edgequake_query::QueryResultCacheInvalidator;
 use edgequake_storage::kv_keys;
 use edgequake_tasks::DeletionTaskData;
 
@@ -1096,6 +1097,14 @@ pub async fn perform_document_deletion(
         0,
         1,
     );
+
+    // Cached `context_only`/query results may still reference the deleted
+    // document's chunks and entities; drop them for this workspace (same as
+    // ingestion does after persisting).
+    state
+        .query
+        .engine_impl
+        .invalidate_query_result_cache_for_workspace(&workspace_id_for_storage);
 
     state.tasks.progress_broadcaster.deletion_completed(
         &document_id,
