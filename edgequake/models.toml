@@ -2827,6 +2827,22 @@ enabled = true
 priority = 18
 description = "MiniMax AI - Peak performance models with 204K context and competitive pricing"
 
+# MiniMax-M4: https://platform.minimax.io/docs/guides/models-intro.md
+# Standard non-US-hosted pricing: https://platform.minimax.io/docs/pricing/overview.md#models/text
+[[providers.models]]
+name = "MiniMax-M4"
+display_name = "MiniMax M4"
+model_type = "llm"
+description = "MiniMax M4 with a 1M-token context window"
+deprecated = false
+
+[providers.models.capabilities]
+context_length = 1000000
+
+[providers.models.cost]
+input_per_1k = 0.0008
+output_per_1k = 0.0031
+
 [[providers.models]]
 name = "MiniMax-M2.7"
 display_name = "MiniMax M2.7"
