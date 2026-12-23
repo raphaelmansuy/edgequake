@@ -884,6 +884,18 @@ mod tests {
     }
 
     #[test]
+    fn command_free_display_math_preserves_citation_verification() {
+        let raw = "Example:\n\\[x+y\\]\nSee [1] and [99].";
+        let report = rewrite_verified_citations(raw, &catalog_fixture());
+
+        assert!(report.text.contains("\n$$\nx+y\n$$\n"), "{}", report.text);
+        assert!(report.text.contains("[p.4]("), "{}", report.text);
+        assert!(!report.text.contains("[99]"), "{}", report.text);
+        assert_eq!(report.rewritten_ids, vec![1]);
+        assert_eq!(report.stripped_ids, vec![99]);
+    }
+
+    #[test]
     fn math_bare_brackets_become_display_and_citation_still_rewrites() {
         let catalog = catalog_fixture();
         let raw = "- such as:\n  [\n  \\Gamma_r \\vdash \\left( \\bigwedge_{o \\in \\text{Prem}(r)} q_o \\right) \\implies q_r,\n  ]\nwhere $q_r$ and $q_o$ [1]. $$ page 999 $$";
