@@ -4,11 +4,14 @@
 //! `<equation id="eq-p{page}-{n}">` tag for the multimodal scan. Inline
 //! `\(...\)` becomes `$...$` and is not tagged.
 
+use std::collections::HashMap;
+
 use crate::page_marker::{PAGE_MARKER_PREFIX, PAGE_MARKER_SUFFIX};
 
 /// Normalize delimiters and wrap each display formula in an equation tag.
 ///
-/// Idempotent: an existing `<equation ...>` element is copied through.
+/// Idempotent: an existing `<equation ...>` element is copied through, and new
+/// ids on its page continue from the highest one already there.
 /// Fenced code is copied through. Pages without formulas are unchanged.
 pub fn canonicalize_math_markdown(markdown: &str) -> String {
     if markdown.is_empty() {
@@ -17,12 +20,13 @@ pub fn canonicalize_math_markdown(markdown: &str) -> String {
     let chars: Vec<char> = markdown.chars().collect();
     let mut out = String::with_capacity(markdown.len() + 32);
     let mut page: u32 = 1;
-    let mut seq: u32 = 0;
+    let existing = highest_equation_ids(markdown);
+    let mut seq: u32 = existing.get(&page).copied().unwrap_or(0);
     let mut i = 0usize;
     while i < chars.len() {
         if let Some((end, next_page)) = match_page_marker(&chars, i) {
             page = next_page;
-            seq = 0;
+            seq = existing.get(&page).copied().unwrap_or(0);
             push_slice(&chars, i, end, &mut out);
             i = end;
             continue;
@@ -74,6 +78,21 @@ pub fn canonicalize_math_markdown(markdown: &str) -> String {
         i += 1;
     }
     out
+}
+
+/// Highest `n` of the `eq-p{page}-{n}` ids already in `markdown`, by page.
+fn highest_equation_ids(markdown: &str) -> HashMap<u32, u32> {
+    let mut highest: HashMap<u32, u32> = HashMap::new();
+    for rest in markdown.split("<equation id=\"eq-p").skip(1) {
+        let id = rest.split('"').next().unwrap_or_default();
+        if let Some((page, n)) = id.split_once('-') {
+            if let (Ok(page), Ok(n)) = (page.parse(), n.parse()) {
+                let current = highest.entry(page).or_insert(n);
+                *current = n.max(*current);
+            }
+        }
+    }
+    highest
 }
 
 fn push_equation(out: &mut String, page: u32, seq: &mut u32, body: &str) {
@@ -363,6 +382,31 @@ mod tests {
             again.matches("<equation").count(),
             out.matches("<equation").count()
         );
+    }
+
+    #[test]
+    fn new_formulas_continue_after_existing_equation_ids() {
+        let tag =
+            |id: &str| format!("<equation id=\"{id}\" format=\"latex\">\n$$\na\n$$\n</equation>");
+        let ids = |md: &str| -> Vec<String> {
+            canonicalize_math_markdown(md)
+                .split("<equation id=\"")
+                .skip(1)
+                .map(|rest| rest.split('"').next().unwrap().to_string())
+                .collect()
+        };
+
+        let after = format!("<!-- edgequake-page:1 -->\n{}\n\n$$b$$\n", tag("eq-p1-1"));
+        assert_eq!(ids(&after), ["eq-p1-1", "eq-p1-2"]);
+
+        let before = format!("<!-- edgequake-page:1 -->\n$$b$$\n\n{}\n", tag("eq-p1-1"));
+        assert_eq!(ids(&before), ["eq-p1-2", "eq-p1-1"]);
+
+        let other_page = format!(
+            "<!-- edgequake-page:1 -->\n{}\n<!-- edgequake-page:2 -->\n$$b$$\n",
+            tag("eq-p1-7")
+        );
+        assert_eq!(ids(&other_page), ["eq-p1-7", "eq-p2-1"]);
     }
 
     #[test]
